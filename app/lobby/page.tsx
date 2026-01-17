@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+export const dynamic = "force-dynamic";
+
+import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSocket } from "@/libs/socket";
 
-
 export default function LobbyPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-slate-700">Loading lobby...</div>}>
+      <LobbyPageContent />
+    </Suspense>
+  );
+}
+
+function LobbyPageContent() {
   const params = useSearchParams();
   const router = useRouter();
   const audioRef = useRef<HTMLAudioElement>(null);

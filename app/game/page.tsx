@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+export const dynamic = "force-dynamic";
+
+import { useEffect, useState, useRef, Suspense } from "react";
 import { getSocket } from "@/libs/socket";
 import { useSearchParams, useRouter } from "next/navigation";
 
 export default function GamePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-slate-700">Loading game...</div>}>
+      <GamePageContent />
+    </Suspense>
+  );
+}
+
+function GamePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const code = searchParams.get("code") || "";
@@ -43,11 +53,11 @@ export default function GamePage() {
     console.log("  - Connected:", socket.connected);
 
     if (socket.connected) {
-      mySocketIdRef.current = socket.id;
+      mySocketIdRef.current = socket.id ?? "";
       console.log("My socket id:", socket.id);
     }
     socket.on("connect", () => {
-      mySocketIdRef.current = socket.id;
+      mySocketIdRef.current = socket.id ?? "";
       console.log("My socket id:", socket.id);
     });
 
@@ -301,7 +311,9 @@ export default function GamePage() {
         console.log(`✅ Offer sent to ${player.name}`);
       } catch (err) {
         console.error("❌ Error with player", player.name, ":", err);
-        console.error("Stack:", err.stack);
+        if (err instanceof Error) {
+          console.error("Stack:", err.stack);
+        }
       }
     }
 
