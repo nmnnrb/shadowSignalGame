@@ -1,109 +1,150 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { getSocket } from "@/libs/socket";
-
 import { useRouter } from "next/navigation";
-
-
 
 export default function HomePage() {
   const [name, setName] = useState("");
   const [roomCode, setRoomCode] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const audioRef = useRef<HTMLAudioElement>(null);
 
+  useEffect(() => {
+    const handleInteraction = () => {
+      if (audioRef.current) {
+        audioRef.current.play().catch(() => {});
+      }
+    };
+    document.addEventListener('click', handleInteraction, { once: true });
+    return () => document.removeEventListener('click', handleInteraction);
+  }, []);
 
-
-  // const createRoom = () => {
-  //   if (!name) return alert("Enter your name");
-
-  //   const socket = getSocket();
-
-  //   socket.emit("createRoom");
-
-  //   socket.on("roomCreated", (room) => {
-  //     router.push(
-  //       `/lobby?code=${room.code}&name=${name}&host=true`
-  //     );
-  //   });
-  // };
   const createRoom = () => {
-  if (!name) return alert("Enter your name");
+    if (!name) {
+      setError("Enter your name");
+      return;
+    }
 
-  const socket = getSocket();
-
-  socket.emit("createRoom");
-
-  socket.once("roomCreated", (room) => {
-    // 🔥 IMPORTANT: host ALSO joins as player
-    socket.emit("joinRoom", {
-      code: room.code,
-      name
-    });
-
-    router.push(
-      `/lobby?code=${room.code}&name=${name}&host=true`
-    );
-  });
-};
-
-
-
-  const joinRoom = () => {
-    if (!name || !roomCode) return alert("Fill all fields");
+    setError(null);
+    setIsCreating(true);
 
     const socket = getSocket();
+    const onError = (msg: string) => {
+      setError(msg);
+      setIsCreating(false);
+    };
 
+    socket.once("error", onError);
+    socket.emit("createRoom");
+
+    socket.once("roomCreated", (room) => {
+      socket.emit("joinRoom", {
+        code: room.code,
+        name
+      });
+
+      setIsCreating(false);
+      router.push(`/lobby?code=${room.code}&name=${name}&host=true`);
+    });
+  };
+
+  const joinRoom = () => {
+    if (!name || !roomCode) {
+      setError("Fill all fields");
+      return;
+    }
+
+    setError(null);
+    setIsJoining(true);
+
+    const socket = getSocket();
+    const onError = (msg: string) => {
+      setError(msg);
+      setIsJoining(false);
+    };
+
+    socket.once("error", onError);
     socket.emit("joinRoom", {
       code: roomCode,
       name
     });
 
-    socket.on("roomUpdated", () => {
-      router.push(
-        `/lobby?code=${roomCode}&name=${name}&host=false`
-      );
+    socket.once("roomUpdated", () => {
+      setIsJoining(false);
+      router.push(`/lobby?code=${roomCode}&name=${name}&host=false`);
     });
   };
 
   return (
-  <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-black via-zinc-900 to-black">
-    <div className="w-[380px] bg-zinc-900 border-4 border-green-400 p-6 shadow-[0_0_25px_#00ff99]">
-      
-      <h1 className="text-center text-green-400 text-xl mb-6">
-        SHADOW SIGNAL
-      </h1>
+    <main className="min-h-screen relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50 text-slate-800">
+      <audio ref={audioRef} autoPlay loop>
+        <source src="https://assets.mixkit.co/music/32/32.mp3" type="audio/mpeg" />
+      </audio>
+      <div className="absolute inset-0 opacity-30">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,_rgba(59,130,246,0.15),_transparent_50%)] animate-pulse" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,_rgba(147,51,234,0.15),_transparent_50%)] animate-pulse" style={{animationDelay: '1s'}} />
+      </div>
+      <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80')] bg-cover bg-center opacity-5 animate-[pan_60s_ease-in-out_infinite]" />
 
-      <input
-        className="w-full mb-4 p-3 bg-black border-2 border-green-400 text-green-300 outline-none"
-        placeholder="PLAYER NAME"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
+      <div className="relative w-[420px] max-w-full rounded-3xl border-2 border-slate-200/60 bg-white/80 px-7 py-8 shadow-[0_8px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl">
+        <div className="text-center mb-6">
+          <div className="inline-block mb-2 text-4xl">🕵️</div>
+          <p className="text-xs tracking-[0.35em] text-slate-500 font-medium">SHADOW SIGNAL</p>
+          <h1 className="text-2xl font-semibold text-slate-800 mt-2">Multiplayer Social Deduction</h1>
+        </div>
 
-      <button
-        onClick={createRoom}
-        className="w-full mb-4 bg-green-400 text-black py-3 hover:bg-green-300"
-      >
-        CREATE ROOM
-      </button>
+        <label className="text-xs text-slate-600 font-medium">PLAYER NAME</label>
+        <input
+          className="mt-1 mb-4 w-full rounded-xl border-2 border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none focus:border-blue-400 focus:bg-white transition"
+          placeholder="Enter codename"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
 
-      <input
-        className="w-full mb-4 p-3 bg-black border-2 border-purple-400 text-purple-300 outline-none"
-        placeholder="ROOM CODE"
-        value={roomCode}
-        onChange={(e) => setRoomCode(e.target.value)}
-      />
+        {error && (
+          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 shadow-inner">
+            {error}
+          </div>
+        )}
 
-      <button
-        onClick={joinRoom}
-        className="w-full bg-purple-400 text-black py-3 hover:bg-purple-300"
-      >
-        JOIN ROOM
-      </button>
+        <button
+          onClick={createRoom}
+          disabled={isCreating}
+          className={`w-full mb-4 rounded-xl px-4 py-3.5 text-white font-semibold shadow-lg transition-all ${
+            isCreating
+              ? "bg-blue-400 cursor-not-allowed shadow-blue-400/30"
+              : "bg-gradient-to-r from-blue-500 to-blue-600 shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 hover:-translate-y-0.5"
+          }`}
+        >
+          {isCreating ? "⏳ Creating..." : "🎮 CREATE ROOM"}
+        </button>
 
-    </div>
-  </main>
-);
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-300 to-transparent my-4" />
 
+        <label className="text-xs text-slate-600 font-medium">ROOM CODE</label>
+        <input
+          className="mt-1 mb-3 w-full rounded-xl border-2 border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none focus:border-purple-400 focus:bg-white transition uppercase"
+          placeholder="E.g. ABCD"
+          value={roomCode}
+          onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+        />
+
+        <button
+          onClick={joinRoom}
+          disabled={isJoining}
+          className={`w-full rounded-xl px-4 py-3.5 text-white font-semibold shadow-lg transition-all ${
+            isJoining
+              ? "bg-purple-400 cursor-not-allowed shadow-purple-400/30"
+              : "bg-gradient-to-r from-purple-500 to-purple-600 shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 hover:-translate-y-0.5"
+          }`}
+        >
+          {isJoining ? "⏳ Joining..." : "🔑 JOIN ROOM"}
+        </button>
+      </div>
+    </main>
+  );
 }

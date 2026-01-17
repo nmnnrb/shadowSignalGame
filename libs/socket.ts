@@ -4,7 +4,10 @@ let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socket) {
-    socket = io("http://localhost:4000");
+    socket = io("http://localhost:4000", {
+      path: "/socket.io",
+      transports: ["websocket", "polling"],
+    });
   }
   return socket;
 }
